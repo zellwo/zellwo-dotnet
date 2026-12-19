@@ -38,7 +38,7 @@ static partial class Checks
         Check(uri.GetLeftPart(UriPartial.Authority) == "https://acme.zellwo.com", "origin");
         Check(request.Method.Method == (string?)expected["method"] && uri.AbsolutePath == (string?)expected["path"], "route");
         Check(request.Headers.Authorization?.ToString() == "Bearer test-token", "authorization");
-        Check(request.Headers.UserAgent.ToString() == "zellwo-dotnet/0.1.0", "version");
+        Check(request.Headers.UserAgent.ToString() == "zellwo-dotnet/0.2.0", "version");
         var query = new JsonObject();
         foreach (var pair in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -46,8 +46,24 @@ static partial class Checks
             query.Add(parts[0], WebUtility.UrlDecode(parts[1]));
         }
         Check(JsonNode.DeepEquals(query, expected["query"]), "query");
-        var body = request.Content == null ? null : JsonNode.Parse(await request.Content.ReadAsStringAsync());
+        if (request.Method != HttpMethod.Get)
+        {
+            Check(request.Version == HttpVersion.Version11 && request.VersionPolicy == HttpVersionPolicy.RequestVersionExact, "write protocol");
+            Check(request.Headers.ExpectContinue == false && request.Content != null, "write replay protection");
+        }
+        var text = request.Content == null ? "" : await request.Content.ReadAsStringAsync();
+        var body = text.Length == 0 ? null : JsonNode.Parse(text);
         Check(JsonNode.DeepEquals(body, expected["body"]), "body: " + body);
+    }
+
+    static bool MatchesResponse(JsonNode? actual, JsonNode? expected)
+    {
+        if (actual is JsonObject fields && expected is JsonObject data)
+            return data.All(pair => fields.TryGetPropertyValue(pair.Key, out var value) && MatchesResponse(value, pair.Value))
+                && fields.All(pair => pair.Value == null || data.ContainsKey(pair.Key));
+        if (actual is JsonArray items && expected is JsonArray rows)
+            return items.Count == rows.Count && items.Zip(rows).All(pair => MatchesResponse(pair.First, pair.Second));
+        return JsonNode.DeepEquals(actual, expected);
     }
 
     static async Task Fixture(string path)
@@ -67,7 +83,7 @@ static partial class Checks
         try
         {
             var result = await Dispatch(client, fixture);
-            Check((int)status < 300 && JsonNode.DeepEquals(JsonSerializer.SerializeToNode(result, Options), reply["body"]), path);
+            Check((int)status < 300 && MatchesResponse(JsonSerializer.SerializeToNode(result, Options), reply["body"]), path);
         }
         catch (ZellwoException error)
         {

@@ -23,6 +23,10 @@ public sealed class ZellwoClient : IDisposable
     private readonly bool ownsClient;
 
     public ContactsResource Contacts { get; }
+    public AudiencesResource Audiences { get; }
+    public ArticlesResource Articles { get; }
+    public TasksResource Tasks { get; }
+    public CampaignsResource Campaigns { get; }
     public CompaniesResource Companies { get; }
     public ProductsResource Products { get; }
     public EventsResource Events { get; }
@@ -38,6 +42,10 @@ public sealed class ZellwoClient : IDisposable
         ownsClient = httpClient == null;
         http = httpClient ?? new HttpClient(Handler()) { Timeout = TimeSpan.FromSeconds(10) };
         Contacts = new(this);
+        Audiences = new(this);
+        Articles = new(this);
+        Tasks = new(this);
+        Campaigns = new(this);
         Companies = new(this);
         Products = new(this);
         Events = new(this);
@@ -60,8 +68,15 @@ public sealed class ZellwoClient : IDisposable
         var request = new HttpRequestMessage(method, new Uri(origin, path));
         request.Headers.Authorization = authorization;
         request.Headers.Accept.Add(new("application/json"));
-        request.Headers.UserAgent.ParseAdd("zellwo-dotnet/0.1.0");
+        request.Headers.UserAgent.ParseAdd("zellwo-dotnet/0.2.0");
         if (body != null) request.Content = JsonContent.Create(body, body.GetType(), options: Wire.Json);
+        if (method != HttpMethod.Get)
+        {
+            request.Version = HttpVersion.Version11;
+            request.VersionPolicy = HttpVersionPolicy.RequestVersionExact;
+            request.Headers.ExpectContinue = false;
+            request.Content ??= new ByteArrayContent([]);
+        }
         return request;
     }
 
