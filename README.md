@@ -1,0 +1,115 @@
+<p align="center">
+  <a href="https://www.zellwo.com/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset=".github/zellwo-dark.svg">
+      <img src=".github/zellwo.svg" width="133" alt="Zellwo">
+    </picture>
+  </a>
+</p>
+
+<h1 align="center">C# SDK for .NET</h1>
+
+<p align="center">Sync contacts, log events and manage conversations with the Zellwo Basic API.</p>
+<p align="center">
+  <a href="https://github.com/zellwo/zellwo-dotnet/releases/tag/v0.1.0">v0.1.0</a> · .NET 8+ · <a href="LICENSE">MIT</a>
+</p>
+<p align="center">
+  <a href="https://www.zellwo.com/docs/sdk/">SDK guide</a> ·
+  <a href="https://www.zellwo.com/docs/api/">API reference</a> ·
+  <a href="examples/">Examples</a> ·
+  <a href="https://github.com/zellwo/zellwo-dotnet/releases">Changelog</a>
+</p>
+
+## Installation
+
+From a .NET 8 or later project directory, install the SDK using the release package.
+
+```sh
+curl -fL "https://github.com/zellwo/zellwo-dotnet/releases/download/v0.1.0/Zellwo.Sdk.0.1.0.nupkg" -o Zellwo.Sdk.0.1.0.nupkg
+dotnet add package Zellwo.Sdk --version 0.1.0 --no-restore
+dotnet restore --source . --source https://api.nuget.org/v3/index.json
+```
+
+Keep your integration token on the server. Set `ZELLWO_TOKEN` and replace `acme` with your workspace slug.
+
+## Features
+
+All 18 Basic API operations support asynchronous calls and cancellation.
+
+| Resource | Methods |
+| --- | --- |
+| Contacts | `Contacts.GetAsync`, `Contacts.UpsertAsync`, `Contacts.DeleteAsync` |
+| Lists | `Contacts.AddToListAsync`, `Contacts.RemoveFromListAsync` |
+| Companies | `Companies.GetAsync`, `Companies.UpsertAsync` |
+| Products | `Products.GetAsync`, `Products.UpsertAsync`, `Products.DeleteAsync` |
+| Conversations | `Conversations.ListAsync`, `Conversations.GetAsync`, `Conversations.RecordAsync`, `Conversations.ReplyAsync`, `Conversations.SetStatusAsync` |
+| Messaging | `Messages.SendAsync` |
+| Events | `Events.LogAsync`, `Events.LogBatchAsync` (up to 100 events) |
+
+## Quickstart
+
+This example creates or updates a contact.
+
+```csharp
+using Zellwo;
+
+var token = Environment.GetEnvironmentVariable("ZELLWO_TOKEN")
+    ?? throw new InvalidOperationException("Set ZELLWO_TOKEN");
+using var client = new ZellwoClient("acme", token);
+var contact = await client.Contacts.UpsertAsync(new ContactInput
+{
+    ExternalId = "shop-42",
+    Email = "alex@example.com",
+    EmailVerified = false
+});
+Console.WriteLine(contact.Id);
+```
+
+## ASP.NET Core
+
+Register the typed client in Program.cs, then inject `ZellwoClient` into your endpoint or service. The registration uses `IHttpClientFactory`.
+
+```csharp
+using Zellwo;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddZellwo("acme", builder.Configuration["ZELLWO_TOKEN"]
+    ?? throw new InvalidOperationException("Set ZELLWO_TOKEN"));
+var app = builder.Build();
+```
+
+Pass a request cancellation token to any method with `cancellationToken: ct`. For background work, reuse one client per workspace. Replace the client when rotating the token. If supplying your own HttpClient, disable redirects, cookies and sensitive URL logging. The caller owns a supplied client.
+
+## Working with the client
+
+- Identify a contact by external ID, email or phone. Set verification flags to false for unverified input.
+- Omit fields to keep their values. Assign null to a nullable product field to clear it. Use decimal strings for prices.
+- Events require active widget keys and can trigger automations. Use Unix milliseconds for timestamps. Set custom properties through `Extra`. A batch accepts 1–100 events.
+- Use `Limit` and `Offset` on conversation queries. Advance by the number of items received and stop at an empty page.
+- Writes have one SDK attempt. Messages and replies can reach customers. Check `Sent` and `Reason`. For an intentional replay of a keyed send or recording, use the same body and idempotency key.
+- Reads retry transient network failures and HTTP 429, 500, 502, 503 or 504 up to twice. The default timeout is ten seconds per attempt. Longer Retry-After hints return the error to the caller.
+- Catch `ZellwoException` for HTTP failures and inspect `StatusCode`, `Detail` and `Field`. Transport failures use `HttpRequestException`. Cancellation and timeouts use `OperationCanceledException`.
+
+## Offline checks
+
+Run these commands from the repository root with the .NET 8 SDK. They use mock responses and require no Zellwo token.
+
+```sh
+dotnet run --project tests -- contract/cases
+dotnet run --project examples
+```
+
+## License
+
+[MIT](LICENSE) © Zellwo.
+
+---
+
+<p align="center"><strong>Zellwo SDKs on GitHub</strong></p>
+<p align="center">
+  <a href="https://github.com/zellwo/zellwo-python"><img alt="" src=".github/sdk/python.svg" width="20" height="20" align="absmiddle">&nbsp;Python</a>
+  <a href="https://github.com/zellwo/zellwo-node"><img alt="" src=".github/sdk/typescript.svg" width="20" height="20" align="absmiddle">&nbsp;TypeScript</a>
+  <a href="https://github.com/zellwo/zellwo-php"><img alt="" src=".github/sdk/php.svg" width="20" height="20" align="absmiddle">&nbsp;PHP</a>
+  <a href="https://github.com/zellwo/zellwo-go"><img alt="" src=".github/sdk/go.svg" width="20" height="20" align="absmiddle">&nbsp;Go</a>
+  <a href="https://github.com/zellwo/zellwo-dotnet"><img alt="" src=".github/sdk/csharp.svg" width="20" height="20" align="absmiddle">&nbsp;C#</a>
+</p>
