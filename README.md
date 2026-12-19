@@ -22,12 +22,10 @@
 
 ## Installation
 
-From a .NET 8 or later project directory, install the SDK using the release package.
+From a .NET 8 or later project directory, install [`Zellwo.Sdk`](https://www.nuget.org/packages/Zellwo.Sdk) from NuGet.
 
 ```sh
-curl -fL "https://github.com/zellwo/zellwo-dotnet/releases/download/v0.1.0/Zellwo.Sdk.0.1.0.nupkg" -o Zellwo.Sdk.0.1.0.nupkg
-dotnet add package Zellwo.Sdk --version 0.1.0 --no-restore
-dotnet restore --source . --source https://api.nuget.org/v3/index.json
+dotnet add package Zellwo.Sdk
 ```
 
 Keep your integration token on the server. Set `ZELLWO_TOKEN` and replace `acme` with your workspace slug.
