@@ -317,6 +317,7 @@ public sealed class EventOut
     public required string EventType { get; init; }
     public required string Id { get; init; }
     public required Dictionary<string, object?> Properties { get; init; }
+    public string? Refunded { get; init; }
 }
 
 public sealed class IngestEvent : RequestFields

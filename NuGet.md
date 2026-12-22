@@ -1,8 +1,8 @@
 # Zellwo SDK for .NET
 
-SDK 0.2.0 supports Zellwo Basic API 1.2.0 with 40 methods across 10 resources. Use a single request to save a signup, record a support form with a private note, publish an article or schedule a newsletter.
+SDK 0.3.0 supports Zellwo Basic API 1.3.0 with 40 methods across 10 resources. Use a single request to save a signup, record a support form with a private note, publish an article or schedule a newsletter.
 
-The SDK calls the Basic API only. Each method sends one workspace request. Zellwo applies the same permissions, consent and delivery rules as the workspace UI. The Advanced API provides the full set of workspace actions.
+The typed methods call the Basic API. Each method sends one workspace request. Zellwo applies the same permissions, consent and delivery rules as the workspace UI. For a call without a typed method see [Any other API path](#any-other-api-path).
 
 This package requires .NET 8 or later. Keep the integration token on your server. Replace `acme` with your workspace slug.
 
@@ -25,7 +25,7 @@ var contact = await client.Contacts.UpsertAsync(new ContactInput
 Console.WriteLine(contact.Id);
 ```
 
-## One-call workflows in 0.2.0
+## One-call workflows
 
 Record the form text and a staff-only note together. Reuse the same key only when retrying the same submission. The incoming customer message can trigger automatic replies.
 
@@ -109,5 +109,16 @@ Default integration tokens lack Tasks, Marketing and Knowledge access. Use a tok
 - Writes have one SDK attempt. Messages and replies can reach customers. Check `Sent` and `Reason`. Replay keyed contact sends and form submissions only with the same body and key. Check the conversation before repeating a reply or note.
 - Reads retry transient network failures and HTTP 429, 500, 502, 503 or 504 up to twice. The default timeout is ten seconds per attempt. Longer Retry-After hints return the error to the caller.
 - Catch `ZellwoException` for HTTP failures and inspect `StatusCode`, `Detail` and `Field`. Transport failures use `HttpRequestException`. Cancellation and timeouts use `OperationCanceledException`.
+
+## Any other API path
+
+`client.RequestAsync` calls any API path the token may use, over the same connection, token and error types as the typed methods.
+
+```csharp
+var page = await client.RequestAsync(HttpMethod.Get, "/api/v1/contacts",
+    query: new Dictionary<string, string?> { ["q"] = "alex" }, timeout: TimeSpan.FromSeconds(30));
+```
+
+Paths and answers called this way are not covered by SDK versioning. See the [API reference](https://www.zellwo.com/docs/api/). The path starts with `/api/` and carries no host, query, fragment or `..` segment. Percent-encode its values. The answer is a `JsonElement` of any kind, or null when it is empty. `timeout` replaces the client's for each attempt of this call. An `HttpClient` you pass to the constructor keeps its own `Timeout` as the upper limit. Null properties of a body object are left out; use a dictionary to send an explicit null. Only GET is ever retried.
 
 [SDK guide](https://www.zellwo.com/docs/sdk/) · [Basic API reference](https://www.zellwo.com/docs/api/) · [Examples](https://github.com/zellwo/zellwo-dotnet/tree/main/examples)

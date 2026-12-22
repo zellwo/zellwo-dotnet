@@ -38,6 +38,16 @@ internal static class Wire
         return origin;
     }
 
+    /// <summary>Keep the token on the workspace host: no origin, query, fragment or dot segment, also percent-encoded.</summary>
+    internal static string ApiPath(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if (!Regex.IsMatch(path, @"\A/api/(?:[A-Za-z0-9._~!$&'()*+,;=:@/-]|%[0-9A-Fa-f]{2})*\z") ||
+            Regex.IsMatch(path, @"(?:/|%2f|%5c)(?:\.|%2e){1,2}(?:/|%2f|%5c|\z)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            throw new ArgumentException("Expected a percent-encoded path under /api/ without a query, fragment or dot segments.", nameof(path));
+        return path;
+    }
+
     internal static string Segment(string id)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
@@ -50,6 +60,13 @@ internal static class Wire
         ArgumentNullException.ThrowIfNull(events);
         if (events.Count is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(events));
         return events;
+    }
+
+    internal static string Query(IEnumerable<KeyValuePair<string, string?>>? query)
+    {
+        var values = (query ?? []).Where(pair => pair.Value != null).Select(pair => $"{Uri.EscapeDataString(pair.Key)}={Uri.EscapeDataString(pair.Value!)}");
+        var encoded = string.Join("&", values);
+        return encoded.Length == 0 ? "" : "?" + encoded;
     }
 
     internal static string Query(object? query)

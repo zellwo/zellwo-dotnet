@@ -11,7 +11,7 @@
 
 <p align="center">Manage contacts, conversations, articles and newsletters with the Zellwo Basic API.</p>
 <p align="center">
-  <a href="https://github.com/zellwo/zellwo-dotnet/releases/tag/v0.2.0">v0.2.0</a> · .NET 8+ · <a href="LICENSE">MIT</a>
+  <a href="https://github.com/zellwo/zellwo-dotnet/releases/tag/v0.3.0">v0.3.0</a> · .NET 8+ · <a href="LICENSE">MIT</a>
 </p>
 <p align="center">
   <a href="https://www.zellwo.com/docs/sdk/">SDK guide</a> ·
@@ -33,9 +33,9 @@
 
 ## Installation
 
-SDK 0.2.0 supports Zellwo Basic API 1.2.0 with 40 methods across 10 resources. Use a single request to save a signup, record a support form with a private note, publish an article or schedule a newsletter.
+SDK 0.3.0 supports Zellwo Basic API 1.3.0 with 40 methods across 10 resources. Use a single request to save a signup, record a support form with a private note, publish an article or schedule a newsletter.
 
-The SDK calls the Basic API only. Each method sends one workspace request. Zellwo applies the same permissions, consent and delivery rules as the workspace UI. The Advanced API provides the full set of workspace actions.
+The typed methods call the Basic API. Each method sends one workspace request. Zellwo applies the same permissions, consent and delivery rules as the workspace UI. For a call without a typed method see [Any other API path](#any-other-api-path).
 
 From a .NET 8 or later project directory, install [`Zellwo.Sdk`](https://www.nuget.org/packages/Zellwo.Sdk) from NuGet.
 
@@ -83,7 +83,7 @@ var contact = await client.Contacts.UpsertAsync(new ContactInput
 Console.WriteLine(contact.Id);
 ```
 
-## One-call workflows in 0.2.0
+## One-call workflows
 
 Record the form text and a staff-only note together. Reuse the same key only when retrying the same submission. The incoming customer message can trigger automatic replies.
 
@@ -151,6 +151,17 @@ Pass a request cancellation token to any method with `cancellationToken: ct`. Fo
 - Reads retry transient network failures and HTTP 429, 500, 502, 503 or 504 up to twice. The default timeout is ten seconds per attempt. Longer Retry-After hints return the error to the caller.
 - Catch `ZellwoException` for HTTP failures and inspect `StatusCode`, `Detail` and `Field`. Transport failures use `HttpRequestException`. Cancellation and timeouts use `OperationCanceledException`.
 
+## Any other API path
+
+`client.RequestAsync` calls any API path the token may use, over the same connection, token and error types as the typed methods.
+
+```csharp
+var page = await client.RequestAsync(HttpMethod.Get, "/api/v1/contacts",
+    query: new Dictionary<string, string?> { ["q"] = "alex" }, timeout: TimeSpan.FromSeconds(30));
+```
+
+Paths and answers called this way are not covered by SDK versioning. See the [API reference](https://www.zellwo.com/docs/api/). The path starts with `/api/` and carries no host, query, fragment or `..` segment. Percent-encode its values. The answer is a `JsonElement` of any kind, or null when it is empty. `timeout` replaces the client's for each attempt of this call. An `HttpClient` you pass to the constructor keeps its own `Timeout` as the upper limit. Null properties of a body object are left out; use a dictionary to send an explicit null. Only GET is ever retried.
+
 ## Offline checks
 
 Run these commands from the repository root with the .NET 8 SDK. They use mock responses and require no Zellwo token.
@@ -168,9 +179,9 @@ dotnet run --project examples
 
 <p align="center"><strong>Zellwo SDKs on GitHub</strong></p>
 <p align="center">
-  <a href="https://github.com/zellwo/zellwo-python"><img alt="" src="https://raw.githubusercontent.com/zellwo/zellwo-dotnet/v0.2.0/.github/sdk/python.svg" width="20" height="20" align="absmiddle">&nbsp;Python</a>
-  <a href="https://github.com/zellwo/zellwo-node"><img alt="" src="https://raw.githubusercontent.com/zellwo/zellwo-dotnet/v0.2.0/.github/sdk/typescript.svg" width="20" height="20" align="absmiddle">&nbsp;TypeScript</a>
-  <a href="https://github.com/zellwo/zellwo-php"><img alt="" src="https://raw.githubusercontent.com/zellwo/zellwo-dotnet/v0.2.0/.github/sdk/php.svg" width="20" height="20" align="absmiddle">&nbsp;PHP</a>
-  <a href="https://github.com/zellwo/zellwo-go"><img alt="" src="https://raw.githubusercontent.com/zellwo/zellwo-dotnet/v0.2.0/.github/sdk/go.svg" width="20" height="20" align="absmiddle">&nbsp;Go</a>
-  <a href="https://github.com/zellwo/zellwo-dotnet"><img alt="" src="https://raw.githubusercontent.com/zellwo/zellwo-dotnet/v0.2.0/.github/sdk/csharp.svg" width="20" height="20" align="absmiddle">&nbsp;C#</a>
+  <a href="https://github.com/zellwo/zellwo-python"><img alt="" src="https://raw.githubusercontent.com/zellwo/zellwo-dotnet/v0.3.0/.github/sdk/python.svg" width="20" height="20" align="absmiddle">&nbsp;Python</a>
+  <a href="https://github.com/zellwo/zellwo-node"><img alt="" src="https://raw.githubusercontent.com/zellwo/zellwo-dotnet/v0.3.0/.github/sdk/typescript.svg" width="20" height="20" align="absmiddle">&nbsp;TypeScript</a>
+  <a href="https://github.com/zellwo/zellwo-php"><img alt="" src="https://raw.githubusercontent.com/zellwo/zellwo-dotnet/v0.3.0/.github/sdk/php.svg" width="20" height="20" align="absmiddle">&nbsp;PHP</a>
+  <a href="https://github.com/zellwo/zellwo-go"><img alt="" src="https://raw.githubusercontent.com/zellwo/zellwo-dotnet/v0.3.0/.github/sdk/go.svg" width="20" height="20" align="absmiddle">&nbsp;Go</a>
+  <a href="https://github.com/zellwo/zellwo-dotnet"><img alt="" src="https://raw.githubusercontent.com/zellwo/zellwo-dotnet/v0.3.0/.github/sdk/csharp.svg" width="20" height="20" align="absmiddle">&nbsp;C#</a>
 </p>

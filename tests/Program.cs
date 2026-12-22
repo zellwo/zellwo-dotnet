@@ -38,7 +38,7 @@ static partial class Checks
         Check(uri.GetLeftPart(UriPartial.Authority) == "https://acme.zellwo.com", "origin");
         Check(request.Method.Method == (string?)expected["method"] && uri.AbsolutePath == (string?)expected["path"], "route");
         Check(request.Headers.Authorization?.ToString() == "Bearer test-token", "authorization");
-        Check(request.Headers.UserAgent.ToString() == "zellwo-dotnet/0.2.0", "version");
+        Check(request.Headers.UserAgent.ToString() == "zellwo-dotnet/0.3.0", "version");
         var query = new JsonObject();
         foreach (var pair in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -116,9 +116,72 @@ static partial class Checks
         using var http = new HttpClient(new Mock(async (_, ct) => { await Task.Delay(-1, ct); return new(); }));
         using var cancelClient = new ZellwoClient("acme", "test-token", http);
         using var source = new CancellationTokenSource(30);
-        await Expect<OperationCanceledException>(() => cancelClient.Contacts.GetAsync(cancellationToken: source.Token));
+        try
+        {
+            await cancelClient.Contacts.GetAsync(cancellationToken: source.Token);
+            throw new InvalidOperationException("Expected a cancellation");
+        }
+        catch (OperationCanceledException error) { Check(error.CancellationToken == source.Token, "the caller's token"); }
         foreach (var origin in new[] { "https://host/path", "http://host", "https://user@host", "https://host?key=value" })
             await Expect<ArgumentException>(() => Task.FromResult(new ZellwoClient(origin, "test")));
+    }
+
+    static async Task RawRequests()
+    {
+        var reply = new HttpResponseMessage();
+        var sent = "";
+        var handler = new Mock(async (request, _) =>
+        {
+            Check(request.Headers.Authorization?.ToString() == "Bearer test-token", "request authorization");
+            sent = $"{request.Method} {request.RequestUri!.AbsoluteUri} {(request.Content == null ? "" : await request.Content.ReadAsStringAsync())}";
+            return reply;
+        });
+        using var http = new HttpClient(handler);
+        using var client = new ZellwoClient("acme", "test-token", http);
+        foreach (var (status, text) in new[] { (200, "{\"id\":1}"), (202, "[{\"id\":1}]"), (204, ""), (200, "") })
+        {
+            reply = new((HttpStatusCode)status) { Content = new StringContent(text, Encoding.UTF8, "application/json") };
+            var result = await client.RequestAsync(HttpMethod.Get, "/api/v1/contacts", [new("q", "a+b"), new("tag", "x"), new("tag", "y"), new("skip", null)]);
+            Check((result?.GetRawText() ?? "") == text, $"request answer {status}");
+            Check(sent == "GET https://acme.zellwo.com/api/v1/contacts?q=a%2Bb&tag=x&tag=y ", "request URL: " + sent);
+        }
+        var calls = handler.Calls;
+        reply = new(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("{\"detail\":\"Refused\",\"field\":\"email\"}", Encoding.UTF8, "application/json") };
+        try
+        {
+            await client.RequestAsync(HttpMethod.Post, "/api/v1/contacts", body: new Dictionary<string, object?> { ["id"] = 1, ["due_at"] = null });
+            throw new InvalidOperationException("Expected a refusal");
+        }
+        catch (ZellwoException error)
+        {
+            Check(((int)error.StatusCode!, error.Detail, error.Field) == (503, "Refused", "email"), "request refusal");
+            Check(handler.Calls == calls + 1 && sent.EndsWith("{\"id\":1,\"due_at\":null}"), "request writes once: " + sent);
+        }
+        calls = handler.Calls;
+        foreach (var path in new[] { "https://other.example.com/api/x", "//other.example.com/api/x", "/other", "/api", "/api/../admin", "/api/v1/..", "/api/%2e%2E/admin", "/api/v1/.%2e%2fadmin", "/api/x%5c..%5cadmin", "/api/x\\..\\admin", "/api/x?a=1", "/api/x#a", "/api/x y", "/api/x%2", "/api/x\n" })
+            await Expect<ArgumentException>(() => client.RequestAsync(HttpMethod.Get, path));
+        Check(handler.Calls == calls, "a refused path is never sent");
+    }
+
+    static async Task Timeouts()
+    {
+        var services = new ServiceCollection();
+        services.AddZellwo("acme", "test-token").ConfigureHttpClient(http => http.Timeout = TimeSpan.FromMilliseconds(20))
+            .ConfigurePrimaryHttpMessageHandler(() => new Mock(async (_, ct) =>
+            {
+                await Task.Delay(200, ct);
+                return new(HttpStatusCode.OK) { Content = new StringContent("[]", Encoding.UTF8, "application/json") };
+            }));
+        using var provider = services.BuildServiceProvider();
+        using var client = provider.GetRequiredService<ZellwoClient>();
+        try
+        {
+            await client.Contacts.UpsertAsync(new() { ExternalId = "42" });
+            throw new InvalidOperationException("Expected the registered timeout");
+        }
+        catch (TaskCanceledException error) { Check(error.InnerException is TimeoutException, "timeout cause"); }
+        var result = await client.RequestAsync(HttpMethod.Get, "/api/v1/contacts", timeout: TimeSpan.FromSeconds(30));
+        Check(result?.GetRawText() == "[]", "a longer timeout per call");
     }
 
     static async Task Main(string[] args)
@@ -131,6 +194,8 @@ static partial class Checks
             await Fixture(path);
         }
         await Transport();
+        await RawRequests();
+        await Timeouts();
         Console.WriteLine($"{cases.Length} shared fixtures and transport checks passed.");
     }
 }
